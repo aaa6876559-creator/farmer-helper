@@ -596,7 +596,7 @@
         return;
       }
       try {
-        await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js');
+        await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js');
         state.supabase = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
 
         let lineUserId = 'web-guest-' + (localStorage.getItem('tw_farmer_guest_id') || (() => {
