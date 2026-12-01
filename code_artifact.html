@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>農業輔助小幫手｜農地管理與補助文件準備</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+    body {
+      font-family: 'Noto Sans TC', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f4f7f2;
+      color: #1f2937;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .safe-bottom {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem);
+    }
+    .tab-active {
+      color: #15803d;
+      font-weight: 700;
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+    @keyframes slideUp {
+      from { transform: translate(-50%, 16px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部狀態與農戶切換列 -->
+  <header class="sticky top-0 z-30 bg-green-700 text-white shadow-md">
+    <div class="max-w-lg mx-auto px-4 py-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+            <i data-lucide="sprout" class="w-5 h-5 text-lime-200"></i>
+          </span>
+          <div class="min-w-0">
+            <h1 class="text-lg font-bold leading-tight truncate">農業輔助小幫手</h1>
+            <p id="modeBadge" class="text-xs text-green-100 truncate">本機體驗模式（資料暫存於此瀏覽器）</p>
+          </div>
+        </div>
+        <button id="btnAddFarmer" type="button" class="shrink-0 bg-white/20 hover:bg-white/30 active:bg-white/40 text-white text-sm font-medium px-3 py-2 rounded-xl flex items-center gap-1 transition">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          <span>新增農戶</span>
+        </button>
+      </div>
+
+      <!-- 農戶切換下拉 -->
+      <div class="mt-3 flex items-center gap-2 bg-green-800/60 rounded-xl px-3 py-2">
+        <i data-lucide="users" class="w-4 h-4 text-green-200 shrink-0"></i>
+        <label for="farmerSelect" class="text-sm text-green-100 shrink-0">目前農戶：</label>
+        <select id="farmerSelect" class="flex-1 bg-transparent text-white font-bold text-base focus:outline-none cursor-pointer">
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-4 safe-bottom">
+
+    <!-- 分頁 1：我的農地 -->
+    <section id="view-farmlands" class="space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-green-100 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-sm text-gray-500">使用中農地總面積</p>
+          <p id="totalAreaSummary" class="text-xl font-bold text-green-800 mt-0.5">0 分（0.0000 公頃）</p>
+        </div>
+        <button id="btnOpenAddLand" type="button" class="bg-green-600 hover:bg-green-700 active:scale-95 text-white font-bold text-base px-4 py-3 rounded-xl shadow-sm flex items-center gap-1.5 transition shrink-0">
+          <i data-lucide="plus-circle" class="w-5 h-5"></i>
+          <span>新增農地</span>
+        </button>
+      </div>
+
+      <!-- 快速面積換算小工具 -->
+      <div class="bg-amber-50/90 border border-amber-200 rounded-2xl p-3.5">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-sm font-bold text-amber-900 flex items-center gap-1.5">
+            <i data-lucide="calculator" class="w-4 h-4 text-amber-700"></i>
+            分地 ↔ 公頃／平方公尺 快速換算
+          </span>
+          <span class="text-xs text-amber-700">1 分 ≈ 0.097 公頃</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label for="calcFen" class="block text-xs text-amber-800 mb-1">輸入分地（例：3.5）</label>
+            <input id="calcFen" type="number" step="0.01" min="0" placeholder="例如 3.5" class="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-base font-medium focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+          <div class="bg-white/80 border border-amber-200 rounded-xl px-3 py-2 flex flex-col justify-center">
+            <span id="calcResultHa" class="text-sm font-bold text-gray-800">0.0000 公頃</span>
+            <span id="calcResultM2" class="text-xs text-gray-500">0 平方公尺</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 使用中農地清單 -->
+      <div class="flex items-center justify-between pt-1">
+        <h2 class="text-base font-bold text-gray-800">使用中農地清單</h2>
+        <button id="btnToggleArchived" type="button" class="text-sm text-green-700 font-medium underline underline-offset-2">
+          查看已退租封存 (0)
+        </button>
+      </div>
+
+      <div id="activeFarmlandList" class="space-y-3"></div>
+
+      <!-- 已封存農地（預設折疊） -->
+      <div id="archivedSection" class="hidden pt-2 space-y-3">
+        <div class="flex items-center gap-2 text-sm font-bold text-gray-500">
+          <i data-lucide="archive" class="w-4 h-4"></i>
+          <span>已退租／停用農地（歷史紀錄仍完整保留）</span>
+        </div>
+        <div id="archivedFarmlandList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- 分頁 2：補助準備 -->
+    <section id="view-prepare" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-green-100 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-gray-900">1. 選擇補助與期作</h2>
+          <button id="btnCopyLastApp" type="button" class="text-sm bg-green-50 hover:bg-green-100 text-green-800 font-bold px-3 py-1.5 rounded-xl border border-green-200 flex items-center gap-1 transition">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>帶入上次資料</span>
+          </button>
+        </div>
+
+        <div>
+          <label for="programSelect" class="block text-sm font-medium text-gray-700 mb-1">補助項目</label>
+          <select id="programSelect" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-green-500"></select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="appYear" class="block text-sm font-medium text-gray-700 mb-1">申報民國年</label>
+            <input id="appYear" type="number" value="116" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-green-500" />
+          </div>
+          <div>
+            <label for="appPeriod" class="block text-sm font-medium text-gray-700 mb-1">期作／類別</label>
+            <select id="appPeriod" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-green-500">
+              <option value="第1期">第 1 期</option>
+              <option value="第2期">第 2 期</option>
+              <option value="專案/天災">專案／天災</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-3 bg-gray-50 p-3 rounded-xl cursor-pointer border border-gray-200">
+          <input id="chkIsProxy" type="checkbox" class="w-5 h-5 accent-green-600 rounded" />
+          <span class="text-base font-medium text-gray-800">由家人或他人代辦（自動加入委託書清單）</span>
+        </label>
+      </div>
+
+      <!-- 2. 勾選本次申報農地 -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-green-100 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-gray-900">2. 勾選本次申報農地</h2>
+          <span id="selectedAreaBadge" class="text-sm font-bold text-green-700 bg-green-50 px-2.5 py-1 rounded-lg">已選 0 筆</span>
+        </div>
+        <div id="prepareParcelList" class="space-y-2.5"></div>
+        <div id="warningBox" class="hidden bg-red-50 border border-red-200 text-red-800 rounded-xl p-3 text-sm space-y-1"></div>
+      </div>
+
+      <!-- 3. 動態紙本文件檢核表 -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-green-100 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-gray-900">3. 臨櫃必帶紙本清單</h2>
+          <span id="checklistProgress" class="text-sm font-bold text-gray-600">0 / 0 已備齊</span>
+        </div>
+        <p class="text-xs text-gray-500">系統已依您勾選的「自有／承租／共有」與「是否代辦」自動篩選文件，出發前逐項打勾就不怕白跑！</p>
+        <div id="docChecklist" class="space-y-2.5"></div>
+
+        <!-- 格式防呆提示 -->
+        <div id="formatGuidesBox" class="bg-blue-50/80 border border-blue-200 rounded-xl p-3.5 space-y-2"></div>
+      </div>
+
+      <!-- 4. 儲存與 0 元留底按鈕 -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-green-100 space-y-3">
+        <h2 class="text-lg font-bold text-gray-900">4. 紀錄與免費提醒</h2>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="appAgency" class="block text-sm font-medium text-gray-700 mb-1">送件公所／農會</label>
+            <input id="appAgency" type="text" placeholder="例：白河區公所" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-green-500" />
+          </div>
+          <div>
+            <label for="appStatus" class="block text-sm font-medium text-gray-700 mb-1">目前狀態</label>
+            <select id="appStatus" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-green-500">
+              <option value="preparing">準備文件中</option>
+              <option value="submitted">已臨櫃送件</option>
+              <option value="paid">補助已入帳</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="appNotes" class="block text-sm font-medium text-gray-700 mb-1">備註（承辦窗口、預計金額等）</label>
+          <input id="appNotes" type="text" placeholder="例：1/10 已交件給農經課王小姐" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-green-500" />
+        </div>
+
+        <div class="space-y-2.5 pt-1">
+          <button id="btnSaveApp" type="button" class="w-full bg-green-600 hover:bg-green-700 active:scale-[0.99] text-white font-bold text-lg py-3.5 rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
+            <i data-lucide="save" class="w-5 h-5"></i>
+            <span>儲存本次補助紀錄</span>
+          </button>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btnSendLine" type="button" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-sm py-3 px-2 rounded-xl flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="message-circle" class="w-4 h-4 shrink-0"></i>
+              <span>傳到 LINE 留底</span>
+            </button>
+            <button id="btnExportIcs" type="button" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-sm py-3 px-2 rounded-xl flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="calendar-plus" class="w-4 h-4 shrink-0"></i>
+              <span>加入手機行事曆</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分頁 3：歷史紀錄 -->
+    <section id="view-history" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-gray-900">歷年補助申報紀錄</h2>
+        <select id="historyYearFilter" class="border border-gray-300 rounded-xl px-3 py-1.5 text-sm bg-white font-medium">
+          <option value="all">全部年度</option>
+        </select>
+      </div>
+      <div id="historyList" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <!-- 底部三顆大導覽按鈕 -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-gray-200 shadow-lg">
+    <div class="max-w-lg mx-auto grid grid-cols-3">
+      <button type="button" data-tab="farmlands" class="nav-btn tab-active py-3 flex flex-col items-center justify-center gap-1 text-gray-500">
+        <i data-lucide="map-pin" class="w-6 h-6"></i>
+        <span class="text-sm">我的農地</span>
+      </button>
+      <button type="button" data-tab="prepare" class="nav-btn py-3 flex flex-col items-center justify-center gap-1 text-gray-500">
+        <i data-lucide="clipboard-check" class="w-6 h-6"></i>
+        <span class="text-sm">補助準備</span>
+      </button>
+      <button type="button" data-tab="history" class="nav-btn py-3 flex flex-col items-center justify-center gap-1 text-gray-500">
+        <i data-lucide="history" class="w-6 h-6"></i>
+        <span class="text-sm">歷史紀錄</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 彈窗：新增／編輯農地 -->
+  <div id="modalLand" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modalLandTitle" class="text-xl font-bold text-gray-900">新增農地資料</h3>
+        <button id="btnCloseLandModal" type="button" class="p-2 rounded-full hover:bg-gray-100 text-gray-500">
+          <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+      </div>
+      <form id="formLand" class="space-y-3.5">
+        <input type="hidden" id="landId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="landCity" class="block text-sm font-medium text-gray-700 mb-1">縣市 *</label>
+            <input id="landCity" type="text" required placeholder="例：台南市" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base" />
+          </div>
+          <div>
+            <label for="landDistrict" class="block text-sm font-medium text-gray-700 mb-1">鄉鎮市區 *</label>
+            <input id="landDistrict" type="text" required placeholder="例：白河區" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="landSection" class="block text-sm font-medium text-gray-700 mb-1">地段／小段 *</label>
+            <input id="landSection" type="text" required placeholder="例：大林段" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base" />
+          </div>
+          <div>
+            <label for="landParcelNo" class="block text-sm font-medium text-gray-700 mb-1">地號 *</label>
+            <input id="landParcelNo" type="text" required placeholder="例：0123-0001" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="landAreaInput" class="block text-sm font-medium text-gray-700 mb-1">面積數值 *</label>
+            <input id="landAreaInput" type="number" step="0.01" min="0.01" required placeholder="例：3.5" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base" />
+          </div>
+          <div>
+            <label for="landAreaUnit" class="block text-sm font-medium text-gray-700 mb-1">輸入單位</label>
+            <select id="landAreaUnit" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base bg-white">
+              <option value="fen">分地（最常用）</option>
+              <option value="m2">平方公尺（權狀單位）</option>
+              <option value="ha">公頃</option>
+            </select>
+          </div>
+        </div>
+        <p id="landAreaPreview" class="text-sm text-green-700 bg-green-50 rounded-xl px-3 py-2 font-medium">換算預覽：0 公頃（0 平方公尺）</p>
+
+        <div>
+          <label for="landOwnership" class="block text-sm font-medium text-gray-700 mb-1">土地權屬 *</label>
+          <select id="landOwnership" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base bg-white">
+            <option value="owned">自有農地</option>
+            <option value="leased">承租農地</option>
+            <option value="co_owned">共有農地</option>
+          </select>
+        </div>
+
+        <div id="leaseFields" class="hidden grid grid-cols-2 gap-3 bg-amber-50 p-3 rounded-xl border border-amber-200">
+          <div>
+            <label for="landLandlord" class="block text-sm font-medium text-amber-900 mb-1">地主姓名</label>
+            <input id="landLandlord" type="text" placeholder="例：陳阿伯" class="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-base" />
+          </div>
+          <div>
+            <label for="landLeaseEnd" class="block text-sm font-medium text-amber-900 mb-1">租約到期日</label>
+            <input id="landLeaseEnd" type="date" class="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-base" />
+          </div>
+        </div>
+
+        <label class="flex items-center gap-3 py-1 cursor-pointer">
+          <input id="landBaseYear" type="checkbox" class="w-5 h-5 accent-green-600 rounded" />
+          <span class="text-sm text-gray-700">符合 83–92 年基期年資格（可報轉作／休耕）</span>
+        </label>
+
+        <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3 space-y-2">
+          <label class="flex items-center gap-3 cursor-pointer">
+            <input id="landHasTap" type="checkbox" class="w-5 h-5 accent-emerald-600 rounded" />
+            <span class="text-sm font-bold text-emerald-900">已通過產銷履歷驗證（TAP）</span>
+          </label>
+          <div id="tapExpiryWrap" class="hidden">
+            <label for="landTapExpiry" class="block text-xs font-medium text-emerald-800 mb-1">產銷履歷驗證有效期限</label>
+            <input id="landTapExpiry" type="date" class="w-full bg-white border border-emerald-300 rounded-xl px-3 py-2 text-base" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold text-lg py-3.5 rounded-xl shadow-sm transition">
+          儲存農地資料
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 彈窗：新增農戶 -->
+  <div id="modalFarmer" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-bold text-gray-900">新增農戶（本人或家人）</h3>
+        <button id="btnCloseFarmerModal" type="button" class="p-2 rounded-full hover:bg-gray-100 text-gray-500">
+          <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+      </div>
+      <p class="text-sm text-gray-500">為了保護個資，這裡不需填寫身分證字號與存摺帳號，只記姓名與常跑的公所即可。</p>
+      <form id="formFarmer" class="space-y-3.5">
+        <div>
+          <label for="farmerName" class="block text-sm font-medium text-gray-700 mb-1">農戶姓名 *</label>
+          <input id="farmerName" type="text" required placeholder="例：王大明（或 爸爸）" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="farmerCity" class="block text-sm font-medium text-gray-700 mb-1">所在縣市 *</label>
+            <input id="farmerCity" type="text" required value="台南市" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base" />
+          </div>
+          <div>
+            <label for="farmerDistrict" class="block text-sm font-medium text-gray-700 mb-1">鄉鎮市區 *</label>
+            <input id="farmerDistrict" type="text" required value="白河區" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base" />
+          </div>
+        </div>
+        <div>
+          <label for="farmerAgency" class="block text-sm font-medium text-gray-700 mb-1">常跑的公所／農會</label>
+          <input id="farmerAgency" type="text" placeholder="例：白河區公所農經課" class="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-base" />
+        </div>
+        <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold text-lg py-3.5 rounded-xl shadow-sm transition">
+          建立農戶檔案
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 彈窗：退租封存確認 -->
+  <div id="modalConfirmArchive" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-xl">
+      <h3 class="text-lg font-bold text-gray-900">確認將這筆農地退租／封存？</h3>
+      <p id="archiveConfirmDesc" class="text-sm text-gray-600 leading-relaxed"></p>
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btnCancelArchive" type="button" class="py-3 rounded-xl bg-gray-100 hover:bg-gray-200 font-bold text-gray-700">取消</button>
+        <button id="btnDoArchive" type="button" class="py-3 rounded-xl bg-red-600 hover:bg-red-700 font-bold text-white">確認封存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-lg max-w-[90vw] text-center"></div>
+
+  <script>
+    // =========================================================================
+    // 【唯一要改的地方】請把 Supabase 的 Publishable key 貼進下方引號裡！
+    // =========================================================================
+    const CONFIG = {
+      LIFF_ID: '2012906501-i366Wr6q',
+      SUPABASE_URL: 'https://uypgfwrevsoslwbzgbkq.supabase.co',
+      SUPABASE_KEY: 'sb_publishable_TqTqghlqd_xjyHlCC0cd4w_TE3UxsGR'
+    };
+
+    const M2_PER_FEN = 969.917; // 1 分地 ≈ 969.917 平方公尺
+    const STORAGE_KEY = 'tw_farmer_helper_v1';
+
+    // 內建兩大補助規則（若連線 Supabase 則優先讀取雲端 programs 表）
+    const DEFAULT_PROGRAMS = [
+      {
+        id: 'prog-grain-116',
+        year: 116,
+        code: 'GRAIN_ADJUST',
+        name: '116年 糧食產業調整與轉型計畫（原綠色環境給付）',
+        apply_start: '2027-01-04',
+        apply_end: '2027-02-12',
+        doc_rules: [
+          { doc_name: '申請人身分證正本與印章', when: {}, copies: '正本驗畢歸還', format_tip: '印章建議帶農會常用章' },
+          { doc_name: '農會或郵局存摺封面影本', when: {}, copies: '影本 1 份', format_tip: '戶名與帳號須清晰可辨' },
+          { doc_name: '土地所有權狀或近期土地謄本', when: { ownership_type: ['owned'] }, copies: '影本 1 份', format_tip: '確認段、小段、地號與持分面積' },
+          { doc_name: '有效期間內租賃契約或耕作協議書', when: { ownership_type: ['leased'] }, copies: '正本驗畢、影本 1 份', format_tip: '租期須涵蓋本次申報耕作起迄日，雙方須簽章' },
+          { doc_name: '分管協議書或共有人同意書', when: { ownership_type: ['co_owned'] }, copies: '正本 1 份', format_tip: '載明實際耕作面積，不可超過持分上限' },
+          { doc_name: '委託書＋受託人身分證與印章', when: { is_proxy: true }, copies: '委託書正本 1 份', format_tip: '委託人與受託人欄位皆須蓋章' }
+        ],
+        format_guides: [
+          { title: '耕作期程規定', tip: '起始日須為各月 1、11、16 或 21 日，連續滿 4 個月，不同期作不可重疊。' },
+          { title: '面積填寫單位', tip: '紙本表格多填公頃或平方公尺，直接照抄本系統換算好的數字最不會出錯。' }
+        ]
+      },
+      {
+        id: 'prog-disaster-116',
+        year: 116,
+        code: 'DISASTER_CASH',
+        name: '116年 農業天然災害現金救助',
+        apply_start: null,
+        apply_end: null,
+        doc_rules: [
+          { doc_name: '申請人身分證、印章與存摺影本', when: {}, copies: '正本查驗、存摺影本 1 份', format_tip: '公告日起約 10 個工作日內須完成申報' },
+          { doc_name: '土地權狀或近期土地謄本', when: { ownership_type: ['owned'] }, copies: '影本 1 份', format_tip: '確認地號與實際受災田區一致' },
+          { doc_name: '農地租約或合法使用證明', when: { ownership_type: ['leased'] }, copies: '影本 1 份', format_tip: '須在有效租期內' },
+          { doc_name: '田間災損佐證照片（含定位佳）', when: {}, copies: '手機照片或列印件', format_tip: '至少拍全景（含周邊地標）＋近拍受損作物，建議用官方現地照相 App 留存' },
+          { doc_name: '委託書＋受託人身分證與印章', when: { is_proxy: true }, copies: '委託書正本 1 份', format_tip: '代辦人需攜帶雙證件與印章' }
+        ],
+        format_guides: [
+          { title: '拍照防退件重點', tip: '第一張拍遠景帶出田區輪廓與電桿/建物地標，第二張近拍受損葉果或倒伏狀況。' }
+        ]
+      },
+      {
+        id: 'prog-tap-env-116',
+        year: 116,
+        code: 'TAP_ENV',
+        name: '116年 產銷履歷農糧產品環境補貼（每年 1.5萬～2.5萬/公頃）',
+        apply_start: '2027-07-01',
+        apply_end: '2027-07-31',
+        doc_rules: [
+          { doc_name: '產銷履歷驗證證書（有效期間內）', when: {}, copies: '線上確認電子證明＋影本備查', format_tip: '須為農糧作物生產過程驗證，且申請時仍在有效期限內' },
+          { doc_name: '申請人存摺封面清晰照片／影本', when: {}, copies: '線上上傳＋影本 1 份', format_tip: '存款簿戶名須與產銷履歷農產品經營者名稱完全一致' },
+          { doc_name: '產銷履歷環境補貼申請書（系統登打）', when: {}, copies: '於 resume.afa.gov.tw 線上送件', format_tip: '每年 7/1–7/31 受理，面積依證書驗證面積計算至小數點第 4 位' },
+          { doc_name: '土地所有權狀或謄本（備供分署抽查）', when: { ownership_type: ['owned'] }, copies: '影本留存備查', format_tip: '水泥或柏油農路／停車場原則不計入補貼面積' },
+          { doc_name: '有效期間內農地租約（備供分署抽查）', when: { ownership_type: ['leased'] }, copies: '影本留存備查', format_tip: '抽查時須確認土地合法使用與實際種植驗證品項' },
+          { doc_name: '委託書＋受託人身分證與印章', when: { is_proxy: true }, copies: '委託書正本 1 份', format_tip: '若由產銷班或他人協助辦理請備妥委託文件' }
+        ],
+        format_guides: [
+          { title: '補貼標準與試算', tip: '一般產銷履歷每年每公頃補貼 15,000 元；通過 TGAP PLUS 升級版每公頃補貼 25,000 元，未滿 1 公頃按比例依有效月數核發。' },
+          { title: '退件／不符地雷', tip: '不可與「有機農業獎勵補貼」重複領取；核算期間若遭驗證機構終止驗證則不符資格。' }
+        ]
+      },
+      {
+        id: 'prog-tap-fee-116',
+        year: 116,
+        code: 'TAP_CERT_FEE',
+        name: '116年 產銷履歷驗證費用補助（每月 1–10 日受理）',
+        apply_start: null,
+        apply_end: null,
+        doc_rules: [
+          { doc_name: '產銷履歷驗證費用補助申請書', when: {}, copies: '系統列印一式 2 份', format_tip: '一份自存、一份送所轄審查單位核銷，以系統列印時間為送件依據' },
+          { doc_name: '驗證機構統一發票／收據與收費明細表', when: {}, copies: '正本 1 份', format_tip: '明細表須加蓋驗證機構發票章，且經費不得用於扣抵營業稅進項稅額' },
+          { doc_name: '產銷履歷驗證證書影本', when: {}, copies: '影本 1 份', format_tip: '確認驗證品項、面積與發票明細一致' },
+          { doc_name: '申請人存摺封面影本', when: {}, copies: '影本 1 份（初次或異動須上傳）', format_tip: '戶名與帳號須清晰可辨' },
+          { doc_name: '委託書＋受託人身分證與印章', when: { is_proxy: true }, copies: '委託書正本 1 份', format_tip: '代辦送件時請備妥雙方印章' }
+        ],
+        format_guides: [
+          { title: '受理時程與核銷注意', tip: '每月 1 至 10 日受理送件（逾期併入次月審查）；檢驗不合格及急件超出收費上限之費用不予補助。' }
+        ]
+      }
+    ];
+
+    // 預設示範資料（僅於本機體驗模式首次開啟時使用）
+    function createInitialDemoState() {
+      return {
+        user: { id: 'demo-user', line_user_id: 'demo', display_name: '示範農友' },
+        farmers: [
+          { id: 'f-1', name: '林伯伯（示範）', city: '台南市', district: '白河區', agency_name: '白河區公所' }
+        ],
+        farmlands: [
+          {
+            id: 'l-1', farmer_id: 'f-1', city: '台南市', district: '白河區',
+            section: '大林段', parcel_no: '0128-0000', area_m2: 3394.71,
+            ownership_type: 'owned', landlord_name: '', lease_end_date: '',
+            has_base_year: true, has_tap: true, tap_expiry_date: '2028-06-30', is_active: true
+          },
+          {
+            id: 'l-2', farmer_id: 'f-1', city: '台南市', district: '白河區',
+            section: '汴頭段', parcel_no: '0452-0001', area_m2: 4849.59,
+            ownership_type: 'leased', landlord_name: '陳阿財', lease_end_date: '2027-12-31',
+            has_base_year: true, is_active: true
+          }
+        ],
+        programs: DEFAULT_PROGRAMS,
+        applications: [
+          {
+            id: 'app-115-1', farmer_id: 'f-1', program_id: 'prog-grain-116',
+            program_name: '115年 糧食產業調整與轉型計畫（原綠色環境給付）',
+            year: 115, period: '第1期', is_proxy: false,
+            submitted_at: '2026-01-15', submitted_agency: '白河區公所',
+            status: 'paid', checklist_state: {}, notes: '已於 6 月入帳，去年種水稻＋蓮藕',
+            parcels: [
+              { farmland_id: 'l-1', label: '大林段 0128-0000', measure_type: '轉作', crop_name: '蓮藕', applied_area_m2: 3394.71, crop_start_date: '2026-02-01', crop_end_date: '2026-06-30' },
+              { farmland_id: 'l-2', label: '汴頭段 0452-0001', measure_type: '種稻', crop_name: '水稻', applied_area_m2: 4849.59, crop_start_date: '2026-02-01', crop_end_date: '2026-06-30' }
+            ]
+          }
+        ]
+      };
+    }
+
+    let state = {
+      cloudMode: false,
+      supabase: null,
+      liffReady: false,
+      currentTab: 'farmlands',
+      currentFarmerId: '',
+      showArchived: false,
+      archiveTargetId: null,
+      data: null,
+      draft: {
+        programId: 'prog-grain-116',
+        selectedParcels: {}, // farmlandId -> { checked, measure_type, crop_name, crop_start_date, crop_end_date }
+        checklist: {}        // doc_name -> boolean
+      }
+    };
+
+    // 工具函式
+    function uid(prefix) {
+      return prefix + '-' + Math.random().toString(36).slice(2, 9);
+    }
+    function m2ToFen(m2) {
+      return (Number(m2) / M2_PER_FEN).toFixed(2);
+    }
+    function m2ToHa(m2) {
+      return (Number(m2) / 10000).toFixed(4);
+    }
+    function ownershipLabel(type) {
+      if (type === 'owned') return { text: '自有地', cls: 'bg-green-100 text-green-800' };
+      if (type === 'leased') return { text: '承租地', cls: 'bg-amber-100 text-amber-800' };
+      return { text: '共有地', cls: 'bg-purple-100 text-purple-800' };
+    }
+    function statusLabel(st) {
+      if (st === 'paid') return { text: '已入帳', cls: 'bg-green-100 text-green-800' };
+      if (st === 'submitted') return { text: '已送件', cls: 'bg-blue-100 text-blue-800' };
+      return { text: '準備中', cls: 'bg-amber-100 text-amber-800' };
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      el.classList.add('toast-enter');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+    function saveLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+      } catch (e) {}
+    }
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return createInitialDemoState();
+    }
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    // 嘗試連線 Supabase + LINE LIFF（只有在填入正式 Publishable Key 時啟動）
+    async function tryInitCloud() {
+      const hasRealKey = CONFIG.SUPABASE_KEY && !CONFIG.SUPABASE_KEY.includes('PASTE_YOUR_');
+      if (!hasRealKey) {
+        state.data = loadLocal();
+        return;
+      }
+      try {
+        await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js');
+        state.supabase = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
+
+        let lineUserId = 'web-guest-' + (localStorage.getItem('tw_farmer_guest_id') || (() => {
+          const g = uid('g');
+          try { localStorage.setItem('tw_farmer_guest_id', g); } catch (e) {}
+          return g;
+        })());
+        let displayName = '農友';
+
+        try {
+          await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
+          await window.liff.init({ liffId: CONFIG.LIFF_ID });
+          state.liffReady = true;
+          if (window.liff.isLoggedIn()) {
+            const prof = await window.liff.getProfile();
+            lineUserId = prof.userId;
+            displayName = prof.displayName || '農友';
+          }
+        } catch (liffErr) {
+          console.warn('LIFF 非 LINE 環境，改用網頁訪客識別', liffErr);
+        }
+
+        // 取得或建立 users
+        let { data: userRow } = await state.supabase.from('users').select('*').eq('line_user_id', lineUserId).maybeSingle();
+        if (!userRow) {
+          const res = await state.supabase.from('users').insert({ line_user_id: lineUserId, display_name: displayName }).select().single();
+          userRow = res.data;
+        }
+        if (!userRow) throw new Error('無法連線至雲端資料庫');
+
+        // 讀取農戶、農地、補助規則、歷史申報
+        let { data: farmers } = await state.supabase.from('farmers').select('*').eq('user_id', userRow.id).order('created_at');
+        if (!farmers || farmers.length === 0) {
+          const res = await state.supabase.from('farmers').insert({
+            user_id: userRow.id, name: displayName, city: '台南市', district: '白河區', agency_name: ''
+          }).select().single();
+          farmers = res.data ? [res.data] : [];
+        }
+        const farmerIds = farmers.map(f => f.id);
+        const { data: farmlands } = farmerIds.length
+          ? await state.supabase.from('farmlands').select('*').in('farmer_id', farmerIds).order('created_at')
+          : { data: [] };
+        const { data: programs } = await state.supabase.from('programs').select('*').order('year', { ascending: false });
+        const { data: apps } = farmerIds.length
+          ? await state.supabase.from('applications').select('*, app_parcels(*)').in('farmer_id', farmerIds).order('year', { ascending: false }).order('created_at', { ascending: false })
+          : { data: [] };
+
+        const dbPrograms = (programs && programs.length) ? programs : [];
+        const dbCodes = new Set(dbPrograms.map(p => p.code));
+        const mergedPrograms = [...dbPrograms, ...DEFAULT_PROGRAMS.filter(p => !dbCodes.has(p.code))];
+        const progMap = {};
+        mergedPrograms.forEach(p => { progMap[p.id] = p.name; });
+        const landMap = {};
+        (farmlands || []).forEach(l => { landMap[l.id] = `${l.section} ${l.parcel_no}`; });
+
+        state.cloudMode = true;
+        state.data = {
+          user: userRow,
+          farmers: farmers || [],
+          farmlands: farmlands || [],
+          programs: mergedPrograms,
+          applications: (apps || []).map(a => ({
+            ...a,
+            program_name: progMap[a.program_id] || '補助申報',
+            parcels: (a.app_parcels || []).map(p => ({
+              ...p,
+              label: landMap[p.farmland_id] || '農地'
+            }))
+          }))
+        };
+        document.getElementById('modeBadge').textContent = state.liffReady
+          ? `雲端同步中｜歡迎 ${displayName}`
+          : '雲端同步中（Supabase 已連線）';
+      } catch (err) {
+        console.warn('雲端連線失敗，自動切換本機模式', err);
+        state.data = loadLocal();
+        document.getElementById('modeBadge').textContent = '本機模式（雲端連線失敗，請檢查金鑰）';
+      }
+    }
+
+    function getCurrentFarmer() {
+      return state.data.farmers.find(f => f.id === state.currentFarmerId) || state.data.farmers[0];
+    }
+    function getFarmerLands(activeOnly = true) {
+      return state.data.farmlands.filter(l => l.farmer_id === state.currentFarmerId && (activeOnly ? l.is_active !== false : l.is_active === false));
+    }
+    function getSelectedProgram() {
+      return state.data.programs.find(p => p.id === state.draft.programId) || state.data.programs[0];
+    }
+
+    // =========================================================================
+    // 畫面渲染
+    // =========================================================================
+    function renderAll() {
+      renderFarmerSelect();
+      renderFarmlands();
+      renderPrepare();
+      renderHistory();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderFarmerSelect() {
+      const sel = document.getElementById('farmerSelect');
+      sel.innerHTML = state.data.farmers.map(f =>
+        `<option value="${f.id}" class="text-gray-900">${f.name}（${f.city}${f.district}）</option>`
+      ).join('');
+      if (!state.currentFarmerId || !state.data.farmers.some(f => f.id === state.currentFarmerId)) {
+        state.currentFarmerId = state.data.farmers[0]?.id || '';
+      }
+      sel.value = state.currentFarmerId;
+      const cur = getCurrentFarmer();
+      const agencyInput = document.getElementById('appAgency');
+      if (cur && !agencyInput.value) agencyInput.value = cur.agency_name || '';
+    }
+
+    function renderFarmlands() {
+      const active = getFarmerLands(true);
+      const archived = getFarmerLands(false);
+      const totalM2 = active.reduce((sum, l) => sum + Number(l.area_m2 || 0), 0);
+
+      document.getElementById('totalAreaSummary').textContent =
+        `${m2ToFen(totalM2)} 分（${m2ToHa(totalM2)} 公頃）`;
+
+      const toggleBtn = document.getElementById('btnToggleArchived');
+      toggleBtn.textContent = state.showArchived
+        ? `隱藏已退租封存 (${archived.length})`
+        : `查看已退租封存 (${archived.length})`;
+      document.getElementById('archivedSection').classList.toggle('hidden', !state.showArchived);
+
+      const listEl = document.getElementById('activeFarmlandList');
+      if (active.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl p-6 text-center border border-dashed border-gray-300 text-gray-500">
+            <p class="text-base font-medium">尚未建立任何農地</p>
+            <p class="text-sm mt-1">點右上角「新增農地」建一次檔案，未來每年都能重複套用！</p>
+          </div>`;
+      } else {
+        listEl.innerHTML = active.map(l => {
+          const badge = ownershipLabel(l.ownership_type);
+          const leaseInfo = l.ownership_type === 'leased'
+            ? `<div class="mt-2 text-sm text-amber-800 bg-amber-50 rounded-xl px-3 py-1.5 flex items-center justify-between">
+                 <span>地主：${l.landlord_name || '未填'}</span>
+                 <span>租約至：${l.lease_end_date || '未填'}</span>
+               </div>` : '';
+          return `
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${badge.cls}">${badge.text}</span>
+                    ${l.has_base_year ? '<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">基期年農地</span>' : ''}
+                    ${l.has_tap ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">產銷履歷${l.tap_expiry_date ? ' 至 ' + l.tap_expiry_date : ''}</span>` : ''}
+                  </div>
+                  <h3 class="text-lg font-bold text-gray-900 mt-1.5">${l.city}${l.district} ${l.section} ${l.parcel_no}</h3>
+                  <p class="text-sm text-gray-600 mt-0.5">
+                    <strong class="text-green-800">${m2ToFen(l.area_m2)} 分</strong> ＝ ${m2ToHa(l.area_m2)} 公頃（${Math.round(l.area_m2)} ㎡）
+                  </p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-action="edit-land" data-id="${l.id}" class="p-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700" title="編輯">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" data-action="archive-land" data-id="${l.id}" class="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600" title="退租或封存">
+                    <i data-lucide="archive" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+              ${leaseInfo}
+            </div>`;
+        }).join('');
+      }
+
+      const archEl = document.getElementById('archivedFarmlandList');
+      if (archived.length === 0) {
+        archEl.innerHTML = `<p class="text-sm text-gray-400 text-center py-3">目前沒有已封存的農地</p>`;
+      } else {
+        archEl.innerHTML = archived.map(l => `
+          <div class="bg-gray-100 rounded-2xl p-3.5 flex items-center justify-between gap-2 border border-gray-200">
+            <div>
+              <p class="text-base font-bold text-gray-600 line-through">${l.section} ${l.parcel_no}</p>
+              <p class="text-xs text-gray-500">${m2ToFen(l.area_m2)} 分（${ownershipLabel(l.ownership_type).text}）</p>
+            </div>
+            <button type="button" data-action="restore-land" data-id="${l.id}" class="bg-white border border-gray-300 hover:bg-green-50 text-green-700 text-sm font-bold px-3 py-1.5 rounded-xl shrink-0">
+              恢復使用
+            </button>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderPrepare() {
+      const progSel = document.getElementById('programSelect');
+      progSel.innerHTML = state.data.programs.map(p =>
+        `<option value="${p.id}">${p.name}</option>`
+      ).join('');
+      if (!state.data.programs.some(p => p.id === state.draft.programId)) {
+        state.draft.programId = state.data.programs[0]?.id || '';
+      }
+      progSel.value = state.draft.programId;
+
+      const lands = getFarmerLands(true);
+      const parcelListEl = document.getElementById('prepareParcelList');
+      if (lands.length === 0) {
+        parcelListEl.innerHTML = `<p class="text-sm text-gray-500 py-2">請先到「我的農地」新增至少一筆農地。</p>`;
+      } else {
+        parcelListEl.innerHTML = lands.map(l => {
+          const item = state.draft.selectedParcels[l.id] || {
+            checked: false, measure_type: '轉作', crop_name: '', crop_start_date: '2027-02-01', crop_end_date: '2027-06-30'
+          };
+          const badge = ownershipLabel(l.ownership_type);
+          return `
+            <div class="border rounded-2xl p-3 ${item.checked ? 'border-green-500 bg-green-50/40' : 'border-gray-200 bg-white'}">
+              <label class="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" data-parcel-check="${l.id}" ${item.checked ? 'checked' : ''} class="w-5 h-5 mt-0.5 accent-green-600 rounded" />
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-base text-gray-900">${l.section} ${l.parcel_no}</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full ${badge.cls}">${badge.text}</span>
+                  </div>
+                  <p class="text-xs text-gray-600 mt-0.5">${m2ToFen(l.area_m2)} 分（${m2ToHa(l.area_m2)} 公頃）${l.lease_end_date ? `｜租約至 ${l.lease_end_date}` : ''}</p>
+                </div>
+              </label>
+              ${item.checked ? `
+                <div class="mt-3 pt-3 border-t border-green-200/70 grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-xs text-gray-600 mb-1">耕作措施</label>
+                    <select data-parcel-field="measure_type" data-id="${l.id}" class="w-full bg-white border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
+                      <option value="轉作" ${item.measure_type === '轉作' ? 'selected' : ''}>轉（契）作</option>
+                      <option value="種稻" ${item.measure_type === '種稻' ? 'selected' : ''}>種稻／繳公糧</option>
+                      <option value="休耕" ${item.measure_type === '休耕' ? 'selected' : ''}>生產環境維護(休耕)</option>
+                      <option value="產銷履歷" ${item.measure_type === '產銷履歷' ? 'selected' : ''}>產銷履歷驗證</option>
+                      <option value="災損" ${item.measure_type === '災損' ? 'selected' : ''}>天然災害受損</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs text-gray-600 mb-1">種植作物</label>
+                    <input type="text" data-parcel-field="crop_name" data-id="${l.id}" value="${item.crop_name || ''}" placeholder="例：水稻、蓮藕" class="w-full bg-white border border-gray-300 rounded-lg px-2 py-1.5 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-gray-600 mb-1">耕作起始日</label>
+                    <input type="date" data-parcel-field="crop_start_date" data-id="${l.id}" value="${item.crop_start_date || ''}" class="w-full bg-white border border-gray-300 rounded-lg px-2 py-1.5 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-gray-600 mb-1">耕作結束日</label>
+                    <input type="date" data-parcel-field="crop_end_date" data-id="${l.id}" value="${item.crop_end_date || ''}" class="w-full bg-white border border-gray-300 rounded-lg px-2 py-1.5 text-sm" />
+                  </div>
+                </div>` : ''}
+            </div>`;
+        }).join('');
+      }
+
+      // 統計與防呆提醒
+      const checkedLands = lands.filter(l => state.draft.selectedParcels[l.id]?.checked);
+      const checkedM2 = checkedLands.reduce((s, l) => s + Number(l.area_m2 || 0), 0);
+      document.getElementById('selectedAreaBadge').textContent =
+        `已選 ${checkedLands.length} 筆｜${m2ToHa(checkedM2)} 公頃`;
+
+      const prog = getSelectedProgram();
+      const warnings = [];
+      const isTapProg = prog && (prog.code === 'TAP_ENV' || prog.code === 'TAP_CERT_FEE');
+      checkedLands.forEach(l => {
+        if (isTapProg && !l.has_tap) {
+          warnings.push(`⚠️「${l.section} ${l.parcel_no}」尚未標記為「已通過產銷履歷驗證」，請確認該筆地號是否已列入驗證證書。`);
+        }
+        if (isTapProg && l.has_tap && l.tap_expiry_date && prog.apply_end && l.tap_expiry_date < prog.apply_end) {
+          warnings.push(`⚠️「${l.section} ${l.parcel_no}」產銷履歷驗證效期（${l.tap_expiry_date}）早於申請截止日，請記得提前續評！`);
+        }
+        const p = state.draft.selectedParcels[l.id];
+        if (l.ownership_type === 'leased' && l.lease_end_date && p.crop_end_date && l.lease_end_date < p.crop_end_date) {
+          warnings.push(`⚠️「${l.section} ${l.parcel_no}」租約只到 ${l.lease_end_date}，早於本次耕作結束日 ${p.crop_end_date}，請先續約以免被退件！`);
+        }
+        if (p.crop_start_date && p.crop_end_date && p.crop_end_date < p.crop_start_date) {
+          warnings.push(`⚠️「${l.section} ${l.parcel_no}」結束日不可早於起始日。`);
+        }
+      });
+      const warnBox = document.getElementById('warningBox');
+      if (warnings.length) {
+        warnBox.innerHTML = warnings.map(w => `<p>${w}</p>`).join('');
+        warnBox.classList.remove('hidden');
+      } else {
+        warnBox.classList.add('hidden');
+      }
+
+      // 動態文件清單
+      const isProxy = document.getElementById('chkIsProxy').checked;
+      const ownedTypes = new Set(checkedLands.map(l => l.ownership_type));
+      if (ownedTypes.size === 0) {
+        // 還沒勾選地號時先依該農戶名下所有農地類型預覽
+        lands.forEach(l => ownedTypes.add(l.ownership_type));
+      }
+
+      const requiredDocs = (prog?.doc_rules || []).filter(rule => {
+        const w = rule.when || {};
+        if (w.is_proxy === true && !isProxy) return false;
+        if (Array.isArray(w.ownership_type) && w.ownership_type.length > 0) {
+          return w.ownership_type.some(t => ownedTypes.has(t));
+        }
+        return true;
+      });
+
+      const doneCount = requiredDocs.filter(d => state.draft.checklist[d.doc_name]).length;
+      document.getElementById('checklistProgress').textContent = `${doneCount} / ${requiredDocs.length} 已備齊`;
+
+      document.getElementById('docChecklist').innerHTML = requiredDocs.map(d => {
+        const checked = !!state.draft.checklist[d.doc_name];
+        return `
+          <label class="flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition ${checked ? 'bg-green-50 border-green-300' : 'bg-gray-50/70 border-gray-200'}">
+            <input type="checkbox" data-doc-check="${encodeURIComponent(d.doc_name)}" ${checked ? 'checked' : ''} class="w-5 h-5 mt-0.5 accent-green-600 rounded shrink-0" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="font-bold text-base ${checked ? 'line-through text-green-800' : 'text-gray-900'}">${d.doc_name}</span>
+                <span class="text-xs font-medium bg-white border border-gray-200 text-gray-600 px-2 py-0.5 rounded-lg">${d.copies}</span>
+              </div>
+              <p class="text-xs text-gray-600 mt-1">格式提醒：${d.format_tip}</p>
+            </div>
+          </label>`;
+      }).join('');
+
+      const guides = prog?.format_guides || [];
+      const tapEstimateHtml = (prog?.code === 'TAP_ENV' && checkedM2 > 0)
+        ? `<div class="bg-emerald-100/80 border border-emerald-300 rounded-lg p-2.5 text-xs text-emerald-950 space-y-0.5">
+             <p class="font-bold">💰 依已勾選 ${m2ToHa(checkedM2)} 公頃粗估（全年有效）：</p>
+             <p>• 一般產銷履歷（1.5萬/公頃）：約 <strong>NT$ ${Math.floor((checkedM2 / 10000) * 15000).toLocaleString()}</strong> 元</p>
+             <p>• PLUS 升級版（2.5萬/公頃）：約 <strong>NT$ ${Math.floor((checkedM2 / 10000) * 25000).toLocaleString()}</strong> 元</p>
+           </div>`
+        : '';
+      document.getElementById('formatGuidesBox').innerHTML = `
+        ${tapEstimateHtml}
+        <p class="text-sm font-bold text-blue-900 flex items-center gap-1.5">
+          <i data-lucide="info" class="w-4 h-4"></i> 填表與防退件重點
+        </p>
+        ${guides.map(g => `<p class="text-xs text-blue-900 leading-relaxed"><strong>${g.title}：</strong>${g.tip}</p>`).join('')}
+      `;
+    }
+
+    function renderHistory() {
+      const apps = state.data.applications.filter(a => a.farmer_id === state.currentFarmerId);
+      const years = [...new Set(apps.map(a => a.year))].sort((a, b) => b - a);
+      const filterEl = document.getElementById('historyYearFilter');
+      const curVal = filterEl.value || 'all';
+      filterEl.innerHTML = `<option value="all">全部年度 (${apps.length})</option>` +
+        years.map(y => `<option value="${y}">民國 ${y} 年</option>`).join('');
+      if ([...filterEl.options].some(o => o.value === curVal)) filterEl.value = curVal;
+
+      const filtered = filterEl.value === 'all' ? apps : apps.filter(a => String(a.year) === filterEl.value);
+      const listEl = document.getElementById('historyList');
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl p-6 text-center border border-dashed border-gray-300 text-gray-500">
+            <p class="text-base font-medium">目前還沒有歷史申報紀錄</p>
+            <p class="text-sm mt-1">到「補助準備」填寫並儲存後，未來都能隨時回來調閱與一鍵複製！</p>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(a => {
+        const st = statusLabel(a.status);
+        const totalM2 = (a.parcels || []).reduce((s, p) => s + Number(p.applied_area_m2 || 0), 0);
+        return `
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${st.cls}">${st.text}</span>
+                <span class="text-xs text-gray-500 ml-1.5">民國 ${a.year} 年｜${a.period}</span>
+                <h3 class="text-base font-bold text-gray-900 mt-1">${a.program_name}</h3>
+              </div>
+              <button type="button" data-action="cycle-status" data-id="${a.id}" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-2.5 py-1.5 rounded-lg shrink-0">
+                切換狀態
+              </button>
+            </div>
+
+            <div class="bg-gray-50 rounded-xl p-2.5 space-y-1 text-sm text-gray-700">
+              ${(a.parcels || []).map(p => `
+                <div class="flex items-center justify-between gap-2">
+                  <span>• ${p.label}（${p.measure_type}：${p.crop_name || '未填'}）</span>
+                  <span class="text-xs text-gray-500 shrink-0">${m2ToHa(p.applied_area_m2)} 公頃</span>
+                </div>
+              `).join('')}
+              <div class="pt-1 border-t border-gray-200 text-xs font-bold text-green-800 flex justify-between">
+                <span>合計 ${(a.parcels || []).length} 筆｜${m2ToFen(totalM2)} 分（${m2ToHa(totalM2)} 公頃）</span>
+                <span>${a.submitted_agency || ''}</span>
+              </div>
+            </div>
+
+            ${a.notes ? `<p class="text-xs text-gray-500">備註：${a.notes}</p>` : ''}
+
+            <div class="flex items-center gap-2 pt-1">
+              <button type="button" data-action="copy-history-text" data-id="${a.id}" class="flex-1 text-xs font-bold py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
+                複製這筆明細備忘
+              </button>
+              <button type="button" data-action="reuse-history" data-id="${a.id}" class="flex-1 text-xs font-bold py-2 rounded-xl bg-green-50 text-green-800 border border-green-200">
+                帶入今年重新申報
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 核心動作（新增／編輯／軟刪除／複製去年／0 元傳 LINE／0 元行事曆）
+    // =========================================================================
+    function buildSummaryText() {
+      const farmer = getCurrentFarmer();
+      const prog = getSelectedProgram();
+      const lands = getFarmerLands(true).filter(l => state.draft.selectedParcels[l.id]?.checked);
+      const year = document.getElementById('appYear').value;
+      const period = document.getElementById('appPeriod').value;
+      const agency = document.getElementById('appAgency').value || farmer?.agency_name || '公所／農會';
+
+      const landLines = lands.length
+        ? lands.map(l => {
+            const p = state.draft.selectedParcels[l.id];
+            return `• ${l.section} ${l.parcel_no}｜${m2ToFen(l.area_m2)}分(${m2ToHa(l.area_m2)}公頃)｜${p.measure_type} ${p.crop_name || ''}`;
+          }).join('\n')
+        : '（尚未勾選農地）';
+
+      const checkedDocs = Object.entries(state.draft.checklist)
+        .filter(([, v]) => v).map(([k]) => `☑ ${k}`).join('\n');
+
+      return `【補助申報備忘單】\n農戶：${farmer?.name || ''}\n項目：${prog?.name || ''}\n期作：民國${year}年 ${period}\n送件單位：${agency}\n\n[本次申報農地]\n${landLines}\n\n[已備齊文件]\n${checkedDocs || '（尚未勾選）'}`;
+    }
+
+    async function copyToClipboard(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      }
+    }
+
+    function exportIcsFile() {
+      const prog = getSelectedProgram();
+      const farmer = getCurrentFarmer();
+      const endStr = (prog?.apply_end || '2027-02-12').replace(/-/g, '');
+      const title = `${farmer?.name || ''} - ${prog?.name || '農作物補助'}申報截止提醒`;
+      const desc = `記得攜帶身分證、印章、存摺影本與土地資料前往公所或農會辦理。`;
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//TaiwanFarmerHelper//ZH',
+        'BEGIN:VEVENT',
+        `DTSTART;VALUE=DATE:${endStr}`,
+        `DTEND;VALUE=DATE:${endStr}`,
+        `SUMMARY:${title}`,
+        `DESCRIPTION:${desc}`,
+        'BEGIN:VALARM',
+        'TRIGGER:-P7D',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${title}（剩餘 7 天）`,
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `補助提醒_${prog?.year || 116}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已下載行事曆提醒檔（.ics），點開即可加入手機行事曆！');
+    }
+
+    function applyHistoryToDraft(app) {
+      const activeIds = new Set(getFarmerLands(true).map(l => l.id));
+      state.draft.selectedParcels = {};
+      let skipped = 0;
+      (app.parcels || []).forEach(p => {
+        if (activeIds.has(p.farmland_id)) {
+          state.draft.selectedParcels[p.farmland_id] = {
+            checked: true,
+            measure_type: p.measure_type || '轉作',
+            crop_name: p.crop_name || '',
+            crop_start_date: '2027-02-01',
+            crop_end_date: '2027-06-30'
+          };
+        } else {
+          skipped++;
+        }
+      });
+      switchTab('prepare');
+      renderPrepare();
+      if (window.lucide) window.lucide.createIcons();
+      showToast(skipped > 0 ? `已帶入上次資料（自動略過 ${skipped} 筆已退租農地）` : '已帶入上次申報的農地與作物！');
+    }
+
+    function switchTab(tab) {
+      state.currentTab = tab;
+      ['farmlands', 'prepare', 'history'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('tab-active', active);
+        btn.classList.toggle('text-gray-500', !active);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 事件綁定
+    // =========================================================================
+    function bindEvents() {
+      // 底部導覽
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // 切換農戶
+      document.getElementById('farmerSelect').addEventListener('change', (e) => {
+        state.currentFarmerId = e.target.value;
+        state.draft.selectedParcels = {};
+        state.draft.checklist = {};
+        const cur = getCurrentFarmer();
+        document.getElementById('appAgency').value = cur?.agency_name || '';
+        renderAll();
+      });
+
+      // 快速換算
+      document.getElementById('calcFen').addEventListener('input', (e) => {
+        const fen = parseFloat(e.target.value) || 0;
+        const m2 = fen * M2_PER_FEN;
+        document.getElementById('calcResultHa').textContent = `${m2ToHa(m2)} 公頃`;
+        document.getElementById('calcResultM2').textContent = `${Math.round(m2).toLocaleString()} 平方公尺`;
+      });
+
+      // 折疊／展開已封存農地
+      document.getElementById('btnToggleArchived').addEventListener('click', () => {
+        state.showArchived = !state.showArchived;
+        renderFarmlands();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      // 新增農地彈窗
+      const openLandModal = (land = null) => {
+        document.getElementById('modalLandTitle').textContent = land ? '編輯農地資料' : '新增農地資料';
+        document.getElementById('landId').value = land ? land.id : '';
+        const cur = getCurrentFarmer();
+        document.getElementById('landCity').value = land ? land.city : (cur?.city || '台南市');
+        document.getElementById('landDistrict').value = land ? land.district : (cur?.district || '白河區');
+        document.getElementById('landSection').value = land ? land.section : '';
+        document.getElementById('landParcelNo').value = land ? land.parcel_no : '';
+        document.getElementById('landAreaUnit').value = 'fen';
+        document.getElementById('landAreaInput').value = land ? m2ToFen(land.area_m2) : '';
+        document.getElementById('landOwnership').value = land ? land.ownership_type : 'owned';
+        document.getElementById('landLandlord').value = land ? (land.landlord_name || '') : '';
+        document.getElementById('landLeaseEnd').value = land ? (land.lease_end_date || '') : '';
+        document.getElementById('landBaseYear').checked = land ? !!land.has_base_year : true;
+        document.getElementById('landHasTap').checked = land ? !!land.has_tap : false;
+        document.getElementById('landTapExpiry').value = land ? (land.tap_expiry_date || '') : '';
+        document.getElementById('tapExpiryWrap').classList.toggle('hidden', !(land && land.has_tap));
+        document.getElementById('leaseFields').classList.toggle('hidden', (land?.ownership_type || 'owned') !== 'leased');
+        updateLandAreaPreview();
+        document.getElementById('modalLand').classList.remove('hidden');
+      };
+
+      const updateLandAreaPreview = () => {
+        const val = parseFloat(document.getElementById('landAreaInput').value) || 0;
+        const unit = document.getElementById('landAreaUnit').value;
+        let m2 = val;
+        if (unit === 'fen') m2 = val * M2_PER_FEN;
+        if (unit === 'ha') m2 = val * 10000;
+        document.getElementById('landAreaPreview').textContent =
+          `換算預覽：${m2ToFen(m2)} 分 ＝ ${m2ToHa(m2)} 公頃（${Math.round(m2)} 平方公尺）`;
+      };
+
+      document.getElementById('btnOpenAddLand').addEventListener('click', () => openLandModal(null));
+      document.getElementById('btnCloseLandModal').addEventListener('click', () => document.getElementById('modalLand').classList.add('hidden'));
+      document.getElementById('landAreaInput').addEventListener('input', updateLandAreaPreview);
+      document.getElementById('landAreaUnit').addEventListener('change', updateLandAreaPreview);
+      document.getElementById('landOwnership').addEventListener('change', (e) => {
+        document.getElementById('leaseFields').classList.toggle('hidden', e.target.value !== 'leased');
+      });
+      document.getElementById('landHasTap').addEventListener('change', (e) => {
+        document.getElementById('tapExpiryWrap').classList.toggle('hidden', !e.target.checked);
+      });
+
+      document.getElementById('formLand').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('landId').value;
+        const val = parseFloat(document.getElementById('landAreaInput').value) || 0;
+        const unit = document.getElementById('landAreaUnit').value;
+        const area_m2 = Number((unit === 'fen' ? val * M2_PER_FEN : unit === 'ha' ? val * 10000 : val).toFixed(2));
+        const payload = {
+          farmer_id: state.currentFarmerId,
+          city: document.getElementById('landCity').value.trim(),
+          district: document.getElementById('landDistrict').value.trim(),
+          section: document.getElementById('landSection').value.trim(),
+          parcel_no: document.getElementById('landParcelNo').value.trim(),
+          area_m2,
+          ownership_type: document.getElementById('landOwnership').value,
+          landlord_name: document.getElementById('landLandlord').value.trim() || null,
+          lease_end_date: document.getElementById('landLeaseEnd').value || null,
+          has_base_year: document.getElementById('landBaseYear').checked,
+          has_tap: document.getElementById('landHasTap').checked,
+          tap_expiry_date: document.getElementById('landHasTap').checked ? (document.getElementById('landTapExpiry').value || null) : null,
+          is_active: true
+        };
+
+        const { has_tap, tap_expiry_date, ...dbPayload } = payload;
+        if (id) {
+          if (state.cloudMode) {
+            const { error } = await state.supabase.from('farmlands').update(payload).eq('id', id);
+            if (error) await state.supabase.from('farmlands').update(dbPayload).eq('id', id);
+          }
+          const idx = state.data.farmlands.findIndex(l => l.id === id);
+          if (idx >= 0) state.data.farmlands[idx] = { ...state.data.farmlands[idx], ...payload };
+          showToast('已更新農地資料');
+        } else {
+          if (state.cloudMode) {
+            let res = await state.supabase.from('farmlands').insert(payload).select().single();
+            if (res.error) res = await state.supabase.from('farmlands').insert(dbPayload).select().single();
+            if (res.data) state.data.farmlands.push({ ...res.data, has_tap, tap_expiry_date });
+          } else {
+            state.data.farmlands.push({ id: uid('l'), ...payload });
+          }
+          showToast('已新增農地資料');
+        }
+        if (!state.cloudMode) saveLocal();
+        document.getElementById('modalLand').classList.add('hidden');
+        renderAll();
+      });
+
+      // 農地卡片按鈕委派（編輯／封存／恢復）
+      document.getElementById('view-farmlands').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const land = state.data.farmlands.find(l => l.id === id);
+        if (!land) return;
+
+        if (btn.dataset.action === 'edit-land') {
+          openLandModal(land);
+        } else if (btn.dataset.action === 'archive-land') {
+          state.archiveTargetId = id;
+          document.getElementById('archiveConfirmDesc').textContent =
+            `確定將「${land.section} ${land.parcel_no}」設為退租／停用嗎？這塊地會從目前清單移除，但過去申報過的歷史紀錄會完整保留，隨時可恢復。`;
+          document.getElementById('modalConfirmArchive').classList.remove('hidden');
+        } else if (btn.dataset.action === 'restore-land') {
+          land.is_active = true;
+          if (state.cloudMode) await state.supabase.from('farmlands').update({ is_active: true }).eq('id', id);
+          else saveLocal();
+          renderAll();
+          showToast('已恢復使用該筆農地');
+        }
+      });
+
+      document.getElementById('btnCancelArchive').addEventListener('click', () => {
+        document.getElementById('modalConfirmArchive').classList.add('hidden');
+      });
+      document.getElementById('btnDoArchive').addEventListener('click', async () => {
+        const id = state.archiveTargetId;
+        const land = state.data.farmlands.find(l => l.id === id);
+        if (land) {
+          land.is_active = false;
+          delete state.draft.selectedParcels[id];
+          if (state.cloudMode) await state.supabase.from('farmlands').update({ is_active: false }).eq('id', id);
+          else saveLocal();
+          renderAll();
+          showToast('已封存該筆農地（歷史紀錄完整保留）');
+        }
+        document.getElementById('modalConfirmArchive').classList.add('hidden');
+      });
+
+      // 新增農戶彈窗
+      document.getElementById('btnAddFarmer').addEventListener('click', () => {
+        document.getElementById('formFarmer').reset();
+        document.getElementById('modalFarmer').classList.remove('hidden');
+      });
+      document.getElementById('btnCloseFarmerModal').addEventListener('click', () => {
+        document.getElementById('modalFarmer').classList.add('hidden');
+      });
+      document.getElementById('formFarmer').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          user_id: state.data.user.id,
+          name: document.getElementById('farmerName').value.trim(),
+          city: document.getElementById('farmerCity').value.trim(),
+          district: document.getElementById('farmerDistrict').value.trim(),
+          agency_name: document.getElementById('farmerAgency').value.trim()
+        };
+        let created;
+        if (state.cloudMode) {
+          const { data } = await state.supabase.from('farmers').insert(payload).select().single();
+          created = data;
+        } else {
+          created = { id: uid('f'), ...payload };
+        }
+        if (created) {
+          state.data.farmers.push(created);
+          state.currentFarmerId = created.id;
+          if (!state.cloudMode) saveLocal();
+          renderAll();
+          showToast(`已建立農戶「${created.name}」`);
+        }
+        document.getElementById('modalFarmer').classList.add('hidden');
+      });
+
+      // 補助準備互動
+      document.getElementById('programSelect').addEventListener('change', (e) => {
+        state.draft.programId = e.target.value;
+        state.draft.checklist = {};
+        renderPrepare();
+        if (window.lucide) window.lucide.createIcons();
+      });
+      document.getElementById('chkIsProxy').addEventListener('change', () => {
+        renderPrepare();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      document.getElementById('prepareParcelList').addEventListener('change', (e) => {
+        const chk = e.target.closest('input[data-parcel-check]');
+        if (chk) {
+          const id = chk.dataset.parcelCheck;
+          state.draft.selectedParcels[id] = {
+            ...(state.draft.selectedParcels[id] || { measure_type: '轉作', crop_name: '', crop_start_date: '2027-02-01', crop_end_date: '2027-06-30' }),
+            checked: chk.checked
+          };
+          renderPrepare();
+          if (window.lucide) window.lucide.createIcons();
+          return;
+        }
+        const fld = e.target.closest('[data-parcel-field]');
+        if (fld) {
+          const id = fld.dataset.id;
+          if (!state.draft.selectedParcels[id]) state.draft.selectedParcels[id] = { checked: true };
+          state.draft.selectedParcels[id][fld.dataset.parcelField] = fld.value;
+          renderPrepare();
+          if (window.lucide) window.lucide.createIcons();
+        }
+      });
+
+      document.getElementById('docChecklist').addEventListener('change', (e) => {
+        const chk = e.target.closest('input[data-doc-check]');
+        if (!chk) return;
+        const name = decodeURIComponent(chk.dataset.docCheck);
+        state.draft.checklist[name] = chk.checked;
+        renderPrepare();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      // 一鍵帶入上次資料
+      document.getElementById('btnCopyLastApp').addEventListener('click', () => {
+        const apps = state.data.applications.filter(a => a.farmer_id === state.currentFarmerId);
+        if (!apps.length) {
+          showToast('這位農戶還沒有歷史紀錄可帶入');
+          return;
+        }
+        applyHistoryToDraft(apps[0]);
+      });
+
+      // 儲存本次申報紀錄
+      document.getElementById('btnSaveApp').addEventListener('click', async () => {
+        const lands = getFarmerLands(true).filter(l => state.draft.selectedParcels[l.id]?.checked);
+        if (lands.length === 0) {
+          showToast('請先至少勾選 1 筆本次要申報的農地');
+          return;
+        }
+        const prog = getSelectedProgram();
+        const year = parseInt(document.getElementById('appYear').value, 10) || 116;
+        const period = document.getElementById('appPeriod').value;
+        const is_proxy = document.getElementById('chkIsProxy').checked;
+        const status = document.getElementById('appStatus').value;
+        const submitted_agency = document.getElementById('appAgency').value.trim();
+        const notes = document.getElementById('appNotes').value.trim();
+        const submitted_at = status === 'preparing' ? null : new Date().toISOString().slice(0, 10);
+
+        const appPayload = {
+          farmer_id: state.currentFarmerId,
+          program_id: prog.id,
+          year, period, is_proxy, status, submitted_agency, submitted_at,
+          checklist_state: state.draft.checklist,
+          notes
+        };
+        const parcelItems = lands.map(l => {
+          const p = state.draft.selectedParcels[l.id];
+          return {
+            farmland_id: l.id,
+            label: `${l.section} ${l.parcel_no}`,
+            measure_type: p.measure_type || '轉作',
+            crop_name: p.crop_name || '未填',
+            applied_area_m2: l.area_m2,
+            crop_start_date: p.crop_start_date || null,
+            crop_end_date: p.crop_end_date || null
+          };
+        });
+
+        if (state.cloudMode) {
+          const { data: appRow } = await state.supabase.from('applications').insert(appPayload).select().single();
+          if (appRow) {
+            await state.supabase.from('app_parcels').insert(parcelItems.map(({ label, ...rest }) => ({
+              ...rest, application_id: appRow.id
+            })));
+            state.data.applications.unshift({ ...appRow, program_name: prog.name, parcels: parcelItems });
+          }
+        } else {
+          state.data.applications.unshift({
+            id: uid('app'), ...appPayload, program_name: prog.name, parcels: parcelItems
+          });
+          saveLocal();
+        }
+        showToast('已儲存本次補助紀錄！');
+        switchTab('history');
+        renderHistory();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      // 0 元傳到 LINE 聊天室（不在 LINE 裡則複製文字）
+      document.getElementById('btnSendLine').addEventListener('click', async () => {
+        const text = buildSummaryText();
+        if (state.liffReady && window.liff.isInClient()) {
+          try {
+            await window.liff.sendMessages([{ type: 'text', text }]);
+            showToast('已免費傳送到您的 LINE 聊天室留底！');
+            return;
+          } catch (e) {}
+        }
+        await copyToClipboard(text);
+        showToast('已複製備忘單文字（在 LINE 內開啟時會直接傳到聊天室）');
+      });
+
+      // 0 元加入手機行事曆
+      document.getElementById('btnExportIcs').addEventListener('click', exportIcsFile);
+
+      // 歷史紀錄互動
+      document.getElementById('historyYearFilter').addEventListener('change', renderHistory);
+      document.getElementById('historyList').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const app = state.data.applications.find(a => a.id === btn.dataset.id);
+        if (!app) return;
+
+        if (btn.dataset.action === 'cycle-status') {
+          const order = ['preparing', 'submitted', 'paid'];
+          app.status = order[(order.indexOf(app.status) + 1) % order.length];
+          if (state.cloudMode) await state.supabase.from('applications').update({ status: app.status }).eq('id', app.id);
+          else saveLocal();
+          renderHistory();
+          showToast(`狀態已更新為「${statusLabel(app.status).text}」`);
+        } else if (btn.dataset.action === 'copy-history-text') {
+          const lines = (app.parcels || []).map(p => `• ${p.label}｜${p.measure_type} ${p.crop_name}｜${m2ToHa(p.applied_area_m2)}公頃`).join('\n');
+          await copyToClipboard(`【${app.year}年 ${app.period} ${app.program_name}】\n送件：${app.submitted_agency || ''}\n${lines}`);
+          showToast('已複製這筆歷史紀錄明細');
+        } else if (btn.dataset.action === 'reuse-history') {
+          applyHistoryToDraft(app);
+        }
+      });
+    }
+
+    // 啟動
+    (async function init() {
+      await tryInitCloud();
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
